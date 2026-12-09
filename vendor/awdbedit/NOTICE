@@ -1,0 +1,11 @@
+Award BIOS Editor 1.0, Copyright (C) 2002–2004 Michael Tedder.
+The LZH engine is adapted from Haruhiko Okumura's ar archiver.
+Distributed under GPL-2.0-or-later as stated in lzhEngine/lzhEngine.h.
+
+Source: https://sourceforge.net/projects/awdbedit/
+Original awdbedit-1.0_src.zip SHA-256:
+29e169757c99e7146e53b22a5aac532491f29fae1dff15651fed41681c46e0ff
+
+UniBIOS retains the LH5 encoder. Changes include bounded reads/writes,
+fixed-size working storage, initialization between calls, and removal of
+unused Huffman decoding code. Encoding is serialized by the Python extension.

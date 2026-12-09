@@ -1,0 +1,5 @@
+include native/*.cpp
+recursive-include vendor/awdbedit *.cpp *.h COPYING NOTICE
+include tests/corpus.json tests/firmware.py
+include src/lzhlib.pyi
+include references/README.md references/SHA256SUMS

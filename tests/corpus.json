@@ -1,0 +1,102 @@
+{
+  "bios": {
+    "a4g-0219aa.rom": {
+      "size": 524288,
+      "sha256": "79137e5bc6b01a3c9030f7ae431c8dd0f7d8d2cd3b19790f67fcd2dd5b96d446"
+    },
+    "acer-915g-m5.rom": {
+      "size": 524288,
+      "sha256": "9f0b5016c253ded5ef495a7d75f3cf1d8f4f52c5a6f59e6b51ade673a2a795b8"
+    },
+    "bmp2gle-image1.bmp": {
+      "size": 1358,
+      "sha256": "477f50156d3611ced6b3cd8182fdc5b56dae64bf9def54f593e12e55266cb7a0"
+    },
+    "bmp2gle-image1.gle": {
+      "size": 1240,
+      "sha256": "741fc37ce7a65008c6d94f4834c1177418209ded0f083b3234f1728115441199"
+    },
+    "cuv4x-m-1008.003.rom": {
+      "size": 262144,
+      "sha256": "53de2fc387cfe95a1881b1c7dfd5e9792aacd8efd0514e5aa416b0853b77e05a"
+    },
+    "k7s5a-custom.rom": {
+      "size": 262144,
+      "sha256": "7eda4fb1330a37f0fa239d119bdcb578f2d49064d51f94b56903910e77bcbdf6"
+    },
+    "k7s5a-ipxe.rom": {
+      "size": 262144,
+      "sha256": "ea809c3613a0b566acef7af784f4b5fa6f62ffaeecb0c8becdabbf05a33bb624"
+    },
+    "k7s5a-stock.rom": {
+      "size": 262144,
+      "sha256": "1f6448f679760f9960fb2bb982d2dec8e3a18b36557db4ccc951f2b87180c723"
+    },
+    "linutop-ipxe.bin": {
+      "size": 73216,
+      "sha256": "f9e2c77e80af0ce38966d783ab1e4eb9006a0bcd99ebd322f3efd5a4f9dc08f2"
+    },
+    "linutop-ipxe.rom": {
+      "size": 524288,
+      "sha256": "ef64cb2216d7777df4f932bb5f70df09083c150fcbcc53bd1975decb772d78f5"
+    },
+    "linutop-pci.lha": {
+      "size": 73055,
+      "sha256": "e0d4a92828359d33ddcea738161b82a7b9d4d8985e89e3be30a37c0426a2d2e7"
+    },
+    "linutop-stock.rom": {
+      "size": 524288,
+      "sha256": "e3dcf1a75dc5f3970514654d4c736126245fad669df307b69d3f217407fa714f"
+    },
+    "msi-x58-8f0.rom": {
+      "size": 4194304,
+      "sha256": "ee7912da81a3cf47b6bedef7dedfa56cbc31723f5cdd7f0d75a7f64e336c04a8"
+    },
+    "pcm5825-readback.rom": {
+      "size": 262144,
+      "sha256": "0ad7a6b71821cd6a1cb9fe9538fbceba5b6b22acc9817ef0e6648d396c53c03f"
+    },
+    "pcm5825-v1.rom": {
+      "size": 262144,
+      "sha256": "4de19b59872b655fbed105d8c073bac177de0a4dc3dc20c8e8bab1d8b1f83ef0"
+    },
+    "pcm5825-v2.rom": {
+      "size": 262144,
+      "sha256": "cf5ac33243cc21c210dad48d736799f7cc351343866a49bbac00447e289ba203"
+    },
+    "pcm5825-v200.rom": {
+      "size": 262144,
+      "sha256": "cff9e634a3fdb999f121b65a12b3195def7c13fef70f42805c0d3c14db0c6026"
+    },
+    "pundit-custom-logo.bmp": {
+      "size": 308278,
+      "sha256": "00f82fb88b1d7acce224a3968b622ac8842a4d2f782b5b361758e4cf8b188cd1"
+    },
+    "pundit-stock-logo.bmp": {
+      "size": 308278,
+      "sha256": "31f5f515b4d8d6866e6c57f88221b1fedd9764077fe24ba67e5b5734428efdaa"
+    }
+  },
+  "recovery": {
+    "pundit-1006.004-retroweb.rom": {
+      "size": 524288,
+      "sha256": "bddcdc4dbca5bac6fce0b696493e41d33777dab562fd3c0c4d47f7e6142b1632"
+    },
+    "pundit-factory-1006.004.rom.xz": {
+      "size": 338056,
+      "sha256": "1d4444c4801f679f0ce2b4b1c8075663f1a6d09992a00d02c1a6c141b9cd5073"
+    },
+    "pundit-flash-backup.rom.xz": {
+      "size": 385044,
+      "sha256": "67ecbb19fdbc9e56a8369c73d9d3ef1768fbdd697332192f55ff3679ebcd1765"
+    },
+    "pundit-ipxe.bin": {
+      "size": 65024,
+      "sha256": "d7b049bbc6f099b70fea2d7dcaa6ab20f3d0ccdde8abeb6d08de5303f8922913"
+    },
+    "pundit-logo.bmp": {
+      "size": 308278,
+      "sha256": "00f82fb88b1d7acce224a3968b622ac8842a4d2f782b5b361758e4cf8b188cd1"
+    }
+  }
+}

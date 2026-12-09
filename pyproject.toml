@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=77", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "UniBIOS"
+version = "0.1.0"
+description = "Offline editor for legacy Award and AMI BIOS images"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "GPL-2.0-or-later"
+license-files = ["LICENSE", "vendor/awdbedit/COPYING", "vendor/awdbedit/NOTICE"]
+dependencies = ["lhafile==0.3.1", "Pillow>=10.4"]
+
+[project.scripts]
+unibios = "unibios.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff", "ty", "setuptools>=77"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["vendor"]
+
+[tool.ruff.lint]
+select = ["E4", "E7", "E9", "E501", "F", "I"]
+
+[tool.ty.environment]
+python-version = "3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

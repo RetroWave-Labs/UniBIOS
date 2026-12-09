@@ -1,0 +1,70 @@
+name: Test and package
+
+on:
+  push:
+    tags:
+      - '**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+        python: ["3.11", "3.13"]
+    runs-on: ${{ matrix.os }}
+    env:
+      UV_PYTHON: ${{ matrix.python }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
+        with:
+          version: "0.13.10"
+      - run: uv sync --locked
+      - run: uv run --no-sync ruff check .
+      - run: uv run --no-sync ruff format --check .
+      - run: uv run --no-sync ty check
+      - run: uv run --no-sync pytest
+      # uv's default builds a wheel from the unpacked sdist, exercising its native sources.
+      - run: uv build
+      - name: Check distributions and smoke-test an isolated wheel install
+        shell: python
+        run: |
+          from pathlib import Path
+          import os, subprocess, tarfile, tempfile, zipfile
+
+          sdist, = Path("dist").glob("*.tar.gz")
+          wheel, = Path("dist").glob("*.whl")
+          with tarfile.open(sdist) as source:
+              files = {p.split("/", 1)[1] for p in source.getnames() if "/" in p}
+              inputs = ["native/lh5.cpp", "vendor/awdbedit/types.h"]
+              for name in ["encode.cpp", "huf.cpp", "io.cpp", "maketree.cpp", "lzhEngine.h"]:
+                  inputs.append("vendor/awdbedit/lzhEngine/" + name)
+              assert set(inputs) <= files, "incomplete native sources in sdist"
+          with zipfile.ZipFile(wheel) as binary:
+              names = binary.namelist()
+              assert any("unibios/_lh5." in p and p.endswith((".pyd", ".so")) for p in names)
+              for license in ["LICENSE", "vendor/awdbedit/COPYING", "vendor/awdbedit/NOTICE"]:
+                  assert any(p.endswith(".dist-info/licenses/" + license) for p in names)
+
+          with tempfile.TemporaryDirectory() as tmp:
+              env = Path(tmp) / "venv"
+              subprocess.run(["uv", "venv", "--python", os.environ["UV_PYTHON"], str(env)], cwd=tmp, check=True)
+              bindir = env / ("Scripts" if os.name == "nt" else "bin")
+              python = bindir / ("python.exe" if os.name == "nt" else "python")
+              subprocess.run(["uv", "pip", "install", "--python", python, wheel.resolve()], cwd=tmp, check=True)
+              cli = bindir / ("unibios.exe" if os.name == "nt" else "unibios")
+              subprocess.run([cli, "--help"], cwd=tmp, check=True)
+              program = """from unibios.codec import encode_lh5, decode_lh5, crc16
+          from unibios.logo import export_logo, import_logo
+          assert crc16(b"123456789") == 0xbb3d
+          data = bytes(range(256)) * 123
+          assert decode_lh5(encode_lh5(data), len(data)) == data
+          epa = bytes([1, 1, 15]) + bytes([0x55] * 14) + bytes(70)
+          assert import_logo(epa, export_logo(epa)) == epa
+          """
+              subprocess.run([python, "-I", "-c", program], cwd=tmp, check=True)
