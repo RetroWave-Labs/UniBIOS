@@ -12,11 +12,14 @@ license = "GPL-2.0-or-later"
 license-files = ["LICENSE", "vendor/awdbedit/COPYING", "vendor/awdbedit/NOTICE"]
 dependencies = ["lhafile==0.3.1", "Pillow>=10.4"]
 
+[project.optional-dependencies]
+unicorn = ["unicorn>=2.1.4,<3"]
+
 [project.scripts]
 unibios = "unibios.cli:main"
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff", "ty", "setuptools>=77"]
+dev = ["pytest>=8", "ruff", "ty", "setuptools>=77", "UniBIOS[unicorn]"]
 
 [tool.setuptools.packages.find]
 where = ["src"]

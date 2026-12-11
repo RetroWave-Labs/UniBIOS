@@ -63,6 +63,16 @@ def patch(revision=6, extended=False):
     return bytes(blob)
 
 
+def test_verify_emulation_unsupported(tmp_path, capsys):
+    image = tmp_path / "synthetic.rom"
+    image.write_bytes(synthetic_ami7())
+    assert main(["verify", str(image), "--emulate"]) == 2
+    result = json.loads(capsys.readouterr().out)
+    assert result["status"] == result["decompressor"]["status"] == "partial"
+    assert result["decompressor"]["modules"] == []
+    assert "decompressor" not in BiosImage.parse(image.read_bytes()).verify()
+
+
 def test_transaction_and_readback():
     base = synthetic_ami7()
     bios = BiosImage.parse(base)

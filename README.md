@@ -158,7 +158,19 @@ A UniBIOS **write profile** also specifies writable ranges, fixed module locatio
 
 UniBIOS identifies a layout by its firmware structure and constraints. The sizes and offsets in the table apply to the specified layouts. Individual microcode operations support Intel patches, including updates with extended signatures. Software checks verify the integrity of the rebuilt image. Testing whether new code or payloads boot requires the target board.
 
-`verify` exits with code `0` when the image passes all checks and `1` on error. Exit code `2` with status `partial` means UniBIOS can read the records but lacks whole-image checks for that layout.
+`verify` exits with code `0` when the image passes all requested checks, `1` on error, and `2` for partial coverage (for example, a layout with only a record inventory).
+
+### Verifying the firmware's own decompressor
+
+On Linutop 2, PCM-5825F, and ASUS CUV4X-M images, add `--emulate` to check that the board's own LH5 routine can decode the modules in your ROM. From a project checkout, you can verify an edited image with the following command.
+
+```sh
+uv run --extra unicorn unibios verify edited.rom --emulate
+```
+
+In Python, call `bios.verify(emulate=True)` with the `unicorn` extra installed. After the structural checks, UniBIOS runs the decoder from the supplied image on each compressed stream and compares every output byte with its independently decoded payload. This also covers modules that share an ID, such as the CUV4X-M main BIOS and OEM logo. The JSON report lists the result for each module under `decompressor.modules`.
+
+A decoder fault or output mismatch fails verification. An unsupported profile, a stream that exceeds the emulator's memory budget, or a run that exceeds its execution limits gives partial coverage. This check exercises the decompression routine directly. Module lookup, POST, and hardware initialization are outside its scope.
 
 ## Development and regression tests
 

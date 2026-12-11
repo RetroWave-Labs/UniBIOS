@@ -212,7 +212,7 @@ class BiosImage:
             "modules": [self.describe_module(m) for m in self.modules],
         }
 
-    def verify(self) -> dict:
+    def verify(self, *, emulate: bool = False) -> dict:
         parsed = type(self).parse(self.data)
         payload_checks = []
         warnings = []
@@ -224,7 +224,7 @@ class BiosImage:
             warnings.extend(f"{m.key}: {rom['warning']}" for rom in info.get("option_rom", []) if rom["warning"])
             if "binding_warning" in info:
                 warnings.append(f"{m.key}: {info['binding_warning']}")
-        return {
+        result = {
             "status": "invalid" if payload_checks else "verified" if parsed.layout.writable else "partial",
             "family": parsed.layout.family,
             "profile": parsed.layout.profile,
@@ -235,6 +235,14 @@ class BiosImage:
             "payload_diagnostics": payload_checks,
             "warnings": warnings,
         }
+        if emulate:
+            from .emulation import verify_decompressor
+
+            check = verify_decompressor(parsed.data, parsed.layout)
+            result["decompressor"] = check
+            if result["status"] == "verified" or check["status"] == "invalid":
+                result["status"] = check["status"]
+        return result
 
     def diff(self, other: BiosImage) -> list[dict]:
         old = {m.key: m for m in self.modules}

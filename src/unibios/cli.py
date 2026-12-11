@@ -95,6 +95,8 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("--patch", metavar="SHA256", help="Extract one Intel patch from a microcode bank")
         elif cmd == "diff":
             sub.add_argument("other", type=Path)
+        elif cmd == "verify":
+            sub.add_argument("--emulate", action="store_true", help="Run the firmware's LH5 decoder in Unicorn")
         elif cmd == "apply":
             sub.add_argument("recipe", type=Path)
             mode = sub.add_mutually_exclusive_group(required=True)
@@ -177,7 +179,7 @@ def _run(args: argparse.Namespace) -> int:
             "non_module_changes": image.non_module_changes(other),
         }
     elif args.command == "verify":
-        result = image.verify()
+        result = image.verify(emulate=args.emulate)
         exit_code = {"verified": 0, "invalid": 1, "partial": 2}[result["status"]]
     else:
         operations, inputs = _recipe(args.recipe, image)
