@@ -2,6 +2,14 @@
 
 UniBIOS is a Python library and command-line editor for legacy Award and AMI BIOS images. It reads raw dumps and firmware update images, extracts modules, and writes the edited BIOS to a new ROM file. The wheel includes a native LH5 encoder and uses `lhafile` for decompression. All firmware operations run offline.
 
+## Disclaimer
+
+UniBIOS is an independent project. Neither the project nor its maintainers are affiliated with or endorsed by Award Software, Phoenix Technologies, AMI (American Megatrends), or any of the hardware manufacturers mentioned here.
+
+Flashing an incorrect or incompatible BIOS image can leave your board unable to boot, even if the image passes `unibios verify`. You flash firmware at your own risk. To the extent permitted by applicable law, the authors and maintainers accept no liability for hardware damage, data loss, or other loss resulting from flashing firmware prepared or checked with UniBIOS.
+
+Before flashing, we recommend using an external programmer compatible with your flash chip and its programming voltage to read and verify a backup of the original firmware. Keep the backup and programmer available so you can restore the chip if the board fails to boot.
+
 ## Getting started
 
 From the project directory, install UniBIOS with `uv` and check the available commands. UniBIOS requires Python 3.11 or later. Building the native extension from source requires a C++17 compiler and the CPython headers.
