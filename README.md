@@ -97,6 +97,13 @@ uv run unibios extract pundit.rom 1b:00000000 --segment 0 -o runtime.bin
 
 `extract` writes the decompressed payload by default. Use `--format record` for the complete on-disk record. For logos, use `--format png` or `--format bmp`. For Intel microcode banks, `--patch SHA256` extracts an individual update.
 
+On the MS-6309, the large logo is an indexed PCX. The MSI X58 uses animated GIFs in classes `0e` and `0f`. Export defaults to the first frame. Use a zero-based frame number for a still or omit the format and frame to keep the entire GIF. GIFs support extraction only. Both boards currently have read-only layouts.
+
+```sh
+uv run unibios extract ms6309.rom 33:00000200 --format png -o splash.png
+uv run unibios extract x58.rom 0e:00000000 --format png --frame 12 -o frame.png
+```
+
 AMIBIOS 8 main modules (class `1b`) can contain a SLAB segment directory. The `slab` inventory lists zero-based indices, optional names, load addresses, sizes and offsets within the decoded module. Use `--segment POST_CSEG` on named images or an index on any recognized SLAB. Segments without initialized data have no stored bytes to extract. In Python, use `bios.slab(bios.module("1b:00000000")).extract(0)`. Segment access is read-only.
 
 Each recipe contains an ordered `operations` list. Each `file` path is relative to the recipe directory. The `target` field accepts a module key or a unique module name from `inspect --json`. The optional `sha256` field checks the current payload immediately before that operation. Numeric fields accept JSON integers or hexadecimal strings prefixed with `0x`.
@@ -107,7 +114,7 @@ Each recipe contains an ordered `operations` list. Each `file` path is relative 
 | `insert` | Supply `kind` and `file`. For Award, also specify `name`. AMI accepts `ident` and `flags` and reads the PCI ID from the PCIR structure for PCI option ROMs. Use `before` or `after` to name an adjacent module. If you omit both, UniBIOS chooses a position that respects the layout’s fixed records. |
 | `remove` | Supply `target`. Format constraints protect the main BIOS module and any records the module chain requires. |
 | `text` | Supply `target`, `field`, and `value`. `inspect --module` lists the available fields under `strings`. Supported Award layouts expose the POST message, version, and BIOS ID. On the Pundit, editing the POST message also updates the language table offsets. |
-| `logo` | Supply `target` and a PNG or BMP `file` with the original dimensions. UniBIOS encodes the image in the format the firmware expects. Supported formats include AWBM, cell-based EPA, native BMP, GLE v1, and 4-bit GRFX IMA/SIMA. |
+| `logo` | Supply `target` and a PNG or BMP `file` with the original dimensions. UniBIOS encodes the image in the format the firmware expects. Supported formats include AWBM, cell-based EPA, native BMP, indexed 8-bit RLE PCX, GLE v1, and 4-bit GRFX IMA/SIMA. |
 | `microcode-add` | Supply `target` and a `file` containing a complete Intel microcode update. |
 | `microcode-replace` | Supply `target`, the old patch’s `patch_sha256`, and the new patch in `file`. |
 | `microcode-remove` | Supply `target` and `patch_sha256`. Selecting a patch by hash distinguishes revisions and platform masks for the same CPU. |

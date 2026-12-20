@@ -7,7 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from . import ami, award
-from .logo import import_logo
+from .logo import import_logo, raster_info
 from .microcode import Bank
 from .model import BiosError, Item, Layout, Module
 from .pci import RomImage, inspect_rom
@@ -187,6 +187,13 @@ class BiosImage:
     def describe_module(self, module: Module) -> dict:
         info = _description(module)
         role = self.layout.module_role(module)
+        if self.layout.family == "ami" and module.kind in (0x0E, 0x0F, 0x1A, 0x31, 0x33):
+            try:
+                if logo := raster_info(module.payload):
+                    info["logo"] = logo
+                    role = f"{logo['format']} logo"
+            except BiosError as exc:
+                info["logo_diagnostic"] = str(exc)
         text = fields(self.layout.family, module.kind, module.payload)
         if text:
             info["strings"] = {k: v.text for k, v in text.items()}

@@ -95,6 +95,7 @@ def _parser() -> argparse.ArgumentParser:
             part = sub.add_mutually_exclusive_group()
             part.add_argument("--patch", metavar="SHA256", help="Extract one Intel patch from a microcode bank")
             part.add_argument("--segment", metavar="INDEX_OR_NAME", help="Extract one AMI SLAB segment")
+            part.add_argument("--frame", type=int, help="Select a zero-based GIF frame for PNG or BMP export")
         elif cmd == "diff":
             sub.add_argument("other", type=Path)
         elif cmd == "verify":
@@ -127,6 +128,10 @@ def _print_inventory(image: BiosImage) -> None:
             pci += f" (selector {module.ident & 0xFFFF:04x}:{module.ident >> 16:04x})"
         products = dict.fromkeys(name for rom in roms for name in rom["products"])
         role = info["role"]
+        if "logo" in info:
+            logo = info["logo"]
+            extra = f", {logo['frames']} frames" if logo.get("frames", 1) > 1 else ""
+            role += f" ({logo['width']}x{logo['height']}{extra})"
         if "slab" in info:
             role += f" ({len(info['slab']['segments'])} SLAB segments)"
         if products:
@@ -161,6 +166,8 @@ def _run(args: argparse.Namespace) -> int:
             return 0
     elif args.command == "extract":
         m = image.module(args.selector)
+        if args.frame is not None and args.format not in ("png", "bmp"):
+            raise BiosError("Use --frame with --format png or bmp")
         if args.segment is not None:
             if args.format != "raw":
                 raise BiosError("Extract SLAB segments in raw format")
@@ -173,7 +180,7 @@ def _run(args: argparse.Namespace) -> int:
                 raise BiosError("Expected exactly one patch matching the supplied SHA-256")
             data = patches[0]
         elif args.format in ("png", "bmp"):
-            data = export_logo(m.payload, args.format.upper())
+            data = export_logo(m.payload, args.format.upper(), frame=args.frame)
         else:
             data = m.record if args.format == "record" else m.payload
         _write(args.output, data, [args.image])

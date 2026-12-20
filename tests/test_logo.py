@@ -80,6 +80,60 @@ def test_pundit_known_logo_if_available():
     assert import_logo(source, target) == target
 
 
+def test_pcx_scanlines_and_template():
+    template = Image.new("P", (17, 8))
+    template.putpalette(bytes(range(256)) * 3)
+    original = image_bytes(template, "PCX")
+    assert import_logo(original, export_logo(original)) == original
+    target = Image.new("RGB", template.size, "blue")
+    target.putpixel((1, 2), (9, 77, 42))
+    encoded = import_logo(original, image_bytes(target))
+    assert encoded[:128] == original[:128]
+    assert Image.open(BytesIO(export_logo(encoded, "bmp"))).convert("RGB").tobytes() == target.tobytes()
+    for bad in (original[:-1], original[:128] + b"\xc0" + original[129:], original[:128] + original[130:]):
+        with pytest.raises(BiosError):
+            export_logo(bad)
+
+
+def test_gif_frame_selection():
+    data = BytesIO()
+    images = [Image.new("RGB", (4, 4), c) for c in ("red", "blue")]
+    images[0].save(data, "GIF", save_all=True, append_images=images[1:])
+    gif = data.getvalue()
+    assert export_logo(gif) == export_logo(gif, frame=0)
+    assert Image.open(BytesIO(export_logo(gif, frame=1))).convert("RGB").tobytes() == images[1].tobytes()
+    with pytest.raises(BiosError):
+        import_logo(gif, image_bytes(images[0]))
+    for index in (-1, 2, 100000):
+        with pytest.raises(BiosError):
+            export_logo(gif, frame=index)
+    with pytest.raises(BiosError):
+        export_logo(gif[:-1])
+
+
+def test_ami_pcx_and_animated_gif(tmp_path):
+    from hashlib import sha256
+
+    from unibios import BiosImage
+    from unibios.cli import main
+
+    for name in ("ms6309-36.rom", "ms6309-38.rom"):
+        bios = BiosImage.parse(firmware(name))
+        payload = bios.module("33:00000200").payload
+        image = Image.open(BytesIO(export_logo(payload))).convert("RGB")
+        assert sha256(image.tobytes()).hexdigest() == "f7b2f0e71943667286280e04a170a1be0c2ea02d4b5356cd0eb50068373664ee"
+        assert import_logo(payload, image_bytes(image)) == payload
+    source = tmp_path / "input.rom"
+    source.write_bytes(firmware("msi-x58-8f0.rom"))
+    bios = BiosImage.parse(source.read_bytes())
+    for key in ("0e:00000000", "0f:00000000"):
+        assert bios.describe_module(bios.module(key))["logo"]["frames"] == 48
+        path = tmp_path / "frame.png"
+        assert main(["extract", str(source), key, "--format", "png", "--frame", "47", "-o", str(path)]) == 0
+        pixels = Image.open(path).convert("RGB").tobytes()
+        assert sha256(pixels).hexdigest() == "dfb6aa7f2323bfacd929fb5991134800d4a4bb91f35c4f00a1d398f6f9855a11"
+
+
 def test_grfx_grayscale_palette_and_odd_width_padding():
     header = bytearray(86)
     header[:8] = b"GRFX\1\1\x08\x00"

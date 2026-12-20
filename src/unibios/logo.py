@@ -35,21 +35,28 @@ def _indexed(size: tuple[int, int], data: bytes, palette: bytes) -> Image.Image:
     return im
 
 
-def _open_image(data: bytes) -> Image.Image:
+def _open_image(data: bytes, formats: tuple[str, ...] = ("PNG", "BMP"), frame: int | None = None) -> Image.Image:
     try:
-        with Image.open(BytesIO(data), formats=("PNG", "BMP")) as im:
+        with Image.open(BytesIO(data), formats=formats) as im:
             _dimensions(*im.size)
-            if getattr(im, "n_frames", 1) != 1:
+            if frame is not None:
+                if frame < 0 or frame > 511 or im.width * im.height * (frame + 1) > 128 * 1024 * 1024:
+                    raise BiosError("GIF frame index exceeds the decoding limit")
+                im.seek(frame)
+                _dimensions(*im.size)
+            elif getattr(im, "n_frames", 1) != 1:
                 raise BiosError("Expected a single still image")
             im.load()
             if "transparency" in im.info or "A" in im.getbands():
                 if min(im.convert("RGBA").getchannel("A").tobytes()) < 255:
                     raise BiosError("BIOS logos require opaque pixels")
             return im.copy()
-    except (OSError, SyntaxError, Image.DecompressionBombError, ValueError) as exc:
+    except EOFError as exc:
+        raise BiosError("Missing or truncated logo frame") from exc
+    except (OSError, SyntaxError, Image.DecompressionBombError, ValueError, IndexError, struct.error) as exc:
         if isinstance(exc, BiosError):
             raise
-        raise BiosError(f"Invalid PNG/BMP logo: {exc}") from exc
+        raise BiosError(f"Invalid {'/'.join(formats)} logo: {exc}") from exc
 
 
 @dataclass
@@ -181,7 +188,59 @@ def _gle(data: bytes) -> _Logo:
     return _Logo("gle", _indexed(bitmap.size, indices, palette), 1)
 
 
-def _parse(data: bytes) -> _Logo:
+def _pcx(data: bytes) -> _Logo:
+    if len(data) < 128 + 769 or data[65] != 1 or data[-769] != 12:
+        raise BiosError("Expected a single-plane PCX with a 256-color palette")
+    x, y, right, bottom = struct.unpack_from("<4H", data, 4)
+    width, height = right - x + 1, bottom - y + 1
+    _dimensions(width, height)
+    stride = struct.unpack_from("<H", data, 66)[0]
+    if stride != (width + 1) & ~1:
+        raise BiosError("Unsupported PCX scanline stride")
+    # Keep the trailing palette out of the RLE stream, even on a truncated row.
+    pos, end = 128, len(data) - 769
+    for _ in range(height):
+        remaining = stride
+        while remaining and pos < end:
+            token = data[pos]
+            pos += 1
+            run = 1
+            if token >= 0xC0:
+                run = token & 63
+                pos += 1
+            if run == 0 or run > remaining or pos > end:
+                raise BiosError("Invalid PCX run length")
+            remaining -= run
+        if remaining:
+            raise BiosError("Truncated PCX scanline")
+    if pos != end:
+        raise BiosError("Unexpected data before PCX palette")
+    return _Logo("pcx", _open_image(data, ("PCX",)), 8)
+
+
+def raster_info(data: bytes) -> dict | None:
+    if data.startswith(b"\x0a\x05\x01\x08"):
+        image = _pcx(data).image
+        return {"format": "PCX", "width": image.width, "height": image.height, "depth": 8}
+    if not data.startswith((b"GIF87a", b"GIF89a")):
+        return None
+    try:
+        with Image.open(BytesIO(data), formats=("GIF",)) as im:
+            _dimensions(*im.size)
+            return {"format": "GIF", "width": im.width, "height": im.height, "frames": getattr(im, "n_frames", 1)}
+    except (OSError, EOFError, SyntaxError, Image.DecompressionBombError, ValueError, IndexError, struct.error) as exc:
+        raise BiosError(f"Invalid GIF logo: {exc}") from exc
+
+
+def _parse(data: bytes, frame: int | None = None) -> _Logo:
+    if data.startswith((b"GIF87a", b"GIF89a")):
+        if not data.endswith(b";"):
+            raise BiosError("Missing GIF trailer")
+        return _Logo("gif", _open_image(data, ("GIF",), frame), 8)
+    if frame is not None:
+        raise BiosError("Frame selection requires a GIF logo")
+    if data.startswith(b"\x0a\x05\x01\x08"):
+        return _pcx(data)
     if data.startswith(b"BM"):
         return _bmp(data)
     if data.startswith(b"AWBM"):
@@ -193,11 +252,13 @@ def _parse(data: bytes) -> _Logo:
     return _epa(data)
 
 
-def export_logo(payload: bytes, format: str = "PNG") -> bytes:
+def export_logo(payload: bytes, format: str = "PNG", *, frame: int | None = None) -> bytes:
     format = format.upper()
     if format not in ("PNG", "BMP"):
         raise BiosError("Logo export format must be PNG or BMP")
-    logo = _parse(payload)
+    if frame is None and payload.startswith(b"GIF"):
+        frame = 0
+    logo = _parse(payload, frame)
     if format == "BMP" and logo.kind == "bmp":
         return payload
     output = BytesIO()
@@ -330,6 +391,17 @@ def import_logo(original: bytes, image: bytes) -> bytes:
         raise BiosError(f"Expected a {logo.image.width}x{logo.image.height} logo")
     if replacement.convert("RGB").tobytes() == logo.image.convert("RGB").tobytes():
         return original
+    if logo.kind == "gif":
+        raise BiosError("GIF logos support extraction only")
+    if logo.kind == "pcx":
+        pixels, palette = _quantize(replacement, 256)
+        indexed = _indexed(replacement.size, pixels, palette)
+        out = BytesIO()
+        indexed.save(out, format="PCX")
+        encoded = original[:128] + out.getvalue()[128:]
+        if _pcx(encoded).image.convert("RGB").tobytes() != indexed.convert("RGB").tobytes():
+            raise BiosError("PCX pixels differ on readback")
+        return encoded
     if logo.kind == "bmp":
         if image.startswith(b"BM"):
             # A 24/32-bit editor export may still be converted to the template's
