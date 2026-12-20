@@ -8,6 +8,36 @@ from .model import BiosError
 
 
 @dataclass(frozen=True)
+class UndiHeader:
+    offset: int
+    revision: str
+    loader_offset: int
+    stack_bytes: int
+    data_bytes: int
+    code_bytes: int
+
+
+def _undi(image: bytes) -> UndiHeader | None:
+    # Offset 0x16 is the PXE ROM ID pointer on legacy network ROMs. Other
+    # expansion ROMs can use this word for unrelated code or data.
+    offset = struct.unpack_from("<H", image, 0x16)[0]
+    if not image.startswith(b"UNDI", offset):
+        return None
+    if offset < 0x1C or offset + 18 > len(image):
+        raise BiosError("Invalid UNDI header bounds")
+    length = image[offset + 4]
+    if length < 18 or offset + length > len(image) or sum(image[offset : offset + length]) % 256:
+        raise BiosError("Invalid UNDI header length or checksum")
+    if image[offset + 6]:
+        raise BiosError("Unknown UNDI header revision")
+    revision = ".".join(str(v) for v in reversed(image[offset + 7 : offset + 10]))
+    loader, stack, data, code = struct.unpack_from("<4H", image, offset + 10)
+    if not 0 < loader < len(image):
+        raise BiosError("UNDI loader offset outside initialization image")
+    return UndiHeader(offset, revision, loader, stack, data, code)
+
+
+@dataclass(frozen=True)
 class RomImage:
     offset: int
     size: int
@@ -20,6 +50,7 @@ class RomImage:
     product: str | None = None
     class_code: int | None = None
     products: tuple[str, ...] = ()
+    undi: UndiHeader | None = None
 
     @property
     def role(self) -> str:
@@ -33,6 +64,8 @@ class RomImage:
                 return "Network option ROM"
             if base_class == 0x03:
                 return "Display option ROM"
+        if self.undi:
+            return "Network option ROM"
         return "PCI option ROM"
 
 
@@ -121,6 +154,12 @@ def inspect_rom(data: bytes) -> list[RomImage]:
                         raise BiosError("PnP header exists but its option ROM pointer is invalid")
                 pos = image.find(b"$PnP", pos + 4)
         warning = None
+        undi = None
+        if code_type == 0:
+            try:
+                undi = _undi(image[:init_size])
+            except BiosError as exc:
+                warning = str(exc)
         if start + size == len(data) and not last:
             # The complete Symbios ROM distributed with the ASUS CUV4X-M
             # predates reliable use of the PCIR last-image indicator.
@@ -140,6 +179,7 @@ def inspect_rom(data: bytes) -> list[RomImage]:
                 product=products[0] if products else None,
                 class_code=class_code,
                 products=products,
+                undi=undi,
             )
         )
         start += size

@@ -112,6 +112,28 @@ def test_multi_image_and_pnp():
         inspect_rom(option() + bytes(512))
 
 
+def test_undi_requires_an_intact_pointed_header():
+    def rom_with_undi(pointer=144, length=22, loader=256, checksum=0):
+        rom = bytearray(option())
+        struct.pack_into("<H", rom, 0x16, pointer)
+        struct.pack_into("<4s6B4H4s", rom, 144, b"UNDI", length, 0, 0, 0, 1, 2, loader, 128, 256, 512, b"PCIR")
+        rom[149] = (checksum - sum(rom[144:166])) & 255
+        rom[-1] = -sum(rom[:-1]) & 255
+        return bytes(rom)
+
+    image = inspect_rom(rom_with_undi())[0]
+    assert image.role == "Network option ROM" and image.undi
+    assert image.undi.revision == "2.1.0" and image.undi.loader_offset == 256
+    assert image.undi.offset == 144 and image.undi.stack_bytes == 128
+    assert image.undi.data_bytes == 256 and image.undi.code_bytes == 512
+    for data in (rom_with_undi(length=16), rom_with_undi(loader=512), rom_with_undi(checksum=1)):
+        image = inspect_rom(data)[0]
+        assert image.undi is None and image.warning and "UNDI" in image.warning
+        assert image.role == "PCI option ROM"
+    image = inspect_rom(rom_with_undi(pointer=0))[0]
+    assert image.undi is None and image.warning is None
+
+
 def test_chained_pnp_products(tmp_path, capsys):
     rom = bytearray(option())
     rom[47] = 2  # Network controller.

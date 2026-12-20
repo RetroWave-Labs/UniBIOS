@@ -42,7 +42,7 @@ award:4100:0  0x00000000       19131        28544  awardext.rom            -    
 award:4080:0  0x00004abb       16824        32768  ..\DRIVER\gxivideo.205  1078:0104    VGA option ROM
 award:4004:0  0x00008c73       39695       131072  ..\DRIVER\GXM55306.lm4  -            Virtual System Architecture (VSA) driver
 award:1800:0  0x00012782         126           91  ..\DRIVER\lcd.bin       -            LCD panel data
-award:4086:0  0x00012800       31951        53248  Rtsrom_m.lom            10ec:8139    PCI option ROM (Realtek Boot Agent)
+award:4086:0  0x00012800       31951        53248  Rtsrom_m.lom            10ec:8139    Network option ROM (Realtek Boot Agent) [UNDI 2.1.0]
 award:5000:0  0x00020000       79909       131072  5825V200.BIN            -            Main BIOS
 ```
 
@@ -53,6 +53,8 @@ award:5000:0  0x00020000       79909       131072  5825V200.BIN            -    
 - **Role** describes the module’s function. For option ROMs, UniBIOS also uses the PCI device class and lists distinct product names from all Plug and Play headers in ROM order. In JSON, `products` lists those names per image and `product` holds the first name, when present. OEMs can reuse type codes. On the ASUS CUV4X-M, both the main BIOS and the OEM boot logo use type `5000`, and the layout identifies them by their fixed banks. Unrecognized roles are shown as `Unknown module`.
 
 For a single record, run `uv run unibios inspect SST39SF020A.rom --module award:4086:0`. The JSON includes the payload hash, per-image PCI fields, and any decoding diagnostics.
+
+On PXE network ROMs, `undi` describes the Universal Network Device Interface header, its revision, loader offset and memory requirements. The offsets are relative to the individual expansion ROM image. A valid header identifies network firmware even when the PCI class is inconclusive. A malformed UNDI header produces a warning.
 
 AMI roles depend on the BIOS generation and sometimes on the board. Class `30` is the font database in AMI's version 7 module table and the PARTIES logo in the Pundit-R's version 8 inventory. On the Acer 915G-M5, the class `29` payload contains an Intel video BIOS table. UniBIOS retains the numeric keys for OEM modules whose function is unknown.
 

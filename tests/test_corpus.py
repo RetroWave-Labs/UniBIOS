@@ -59,7 +59,7 @@ def test_pcm_inventory(tmp_path, capsys):
         "1078:0104",
         "VGA option ROM",
     ]
-    assert rows["award:4086:0"][-2:] == ["10ec:8139", "PCI option ROM (Realtek Boot Agent)"]
+    assert rows["award:4086:0"][-2:] == ["10ec:8139", "Network option ROM (Realtek Boot Agent) [UNDI 2.1.0]"]
     assert rows["award:1800:0"][-1] == "LCD panel data"
 
 
