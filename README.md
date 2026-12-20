@@ -153,6 +153,7 @@ A UniBIOS **write profile** also specifies writable ranges, fixed module locatio
 | Award 6.00PG with the module table after a DMI prefix | 512 KiB Linutop 2. Verification checks both the checksum bytes at `0x6FFFE–0x6FFFF` and the decompressor instruction at `0x6EFFE`. |
 | Award with split banks | 256 KiB PCM-5825F. The main module stays at `0x20000`. UniBIOS checks the POST checksum and word sum and preserves the CMOS/ESCD area in flash readbacks. |
 | Award with a fixed main BIOS and OEM logo | CUV4X-M with an indexed microcode bank. The original Symbios ROM omits the PCI last-image indicator, which `verify` reports as a warning for that payload. |
+| Segmented AMIBIOS 6.27 (read-only) | MSI MS-6309 PCB 2.0, BIOS 3.6 and 3.8. UniBIOS follows the 12-byte record headers, checks the main region and boot block, and displays the runtime POST banner. |
 | Segmented AMIBIOS 7 and 8 | K7S5A, ASUS Pundit-R, and Acer 915G-M5. UniBIOS checks the module chain, checksums, and physical bounds. On the Pundit it relocates pointers in the memory initialization module and preserves NVRAM and the boot block. |
 | Additional read-only variants | Module listing and extraction are available for images including the ASUS A4G and 4 MiB MSI X58. Run `inspect` to see whether UniBIOS can edit a given image. |
 

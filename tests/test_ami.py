@@ -20,6 +20,36 @@ def sum32(data):
     return sum(v for (v,) in struct.iter_unpack("<I", data)) & 0xFFFFFFFF
 
 
+def test_ami6_short_headers_and_image_checksums():
+    image = bytearray(0x40000)
+    header = 0x37FEA
+    runtime = b"example runtime"
+    first = header - 12 - len(runtime)
+    last = first - 12 - 8
+    image[last:first] = struct.pack("<IHBBI", 0xFFFFFFFF, 8, 0x0C, 0x80, 0) + b"TEST-ROM"
+    image[first:header] = struct.pack("<HHHBBI", last % 16, 0xC000 + last // 16, len(runtime), 2, 0x80, 0) + runtime
+    span = 0x38000 - (last & ~7)
+    image[header:0x38000] = b"AMIBIOSC0627" + struct.pack("<HIHH", span // 8, 0, first % 16, 0xC000 + first // 16)
+    struct.pack_into("<I", image, header + 14, -sum32(image[0x38000 - span : 0x38000]) & 0xFFFFFFFF)
+    image[0x3E004:0x3E00F] = b"AMIBOOT ROM"
+    struct.pack_into("<I", image, 0x3E000, -sum32(image[0x3C000:]) & 0xFFFFFFFF)
+
+    layout = parse(bytes(image))
+    assert probe(bytes(image)) and layout.profile == "ami6-segmented" and not layout.writable
+    assert [(m.offset, m.payload) for m in layout.modules] == [(first, runtime), (last, b"TEST-ROM")]
+    assert layout.modules[0].record == image[first:header]
+    with pytest.raises(BiosError, match="Read-only"):
+        layout.build(items(layout)[:-1])
+    for pos in (first - 1, 0x3C010):
+        broken = image.copy()
+        broken[pos] ^= 1
+        with pytest.raises(BiosError, match="checksum"):
+            parse(bytes(broken))
+    struct.pack_into("<HH", image, first, first % 16, 0xC000 + first // 16)
+    with pytest.raises(BiosError, match="Loop"):
+        parse(bytes(image))
+
+
 def ami7_image(label=b"TEST-OEM"):
     """Hand-built fixture with independently calculated checksums and far pointers."""
     image = bytearray(b"\xff" * 0x40000)

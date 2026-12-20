@@ -52,6 +52,9 @@ class Layout(Protocol):
     def profile(self) -> str: ...
 
     @property
+    def profile_verified(self) -> bool: ...
+
+    @property
     def writable(self) -> bool: ...
 
     @property

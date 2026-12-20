@@ -214,6 +214,7 @@ class BiosImage:
 
     def verify(self, *, emulate: bool = False) -> dict:
         parsed = type(self).parse(self.data)
+        checked = parsed.layout.profile_verified
         payload_checks = []
         warnings = []
         for m in parsed.modules:
@@ -225,12 +226,12 @@ class BiosImage:
             if "binding_warning" in info:
                 warnings.append(f"{m.key}: {info['binding_warning']}")
         result = {
-            "status": "invalid" if payload_checks else "verified" if parsed.layout.writable else "partial",
+            "status": "invalid" if payload_checks else "verified" if checked else "partial",
             "family": parsed.layout.family,
             "profile": parsed.layout.profile,
             "modules": len(parsed.modules),
             "sha256": sha(self.data),
-            "layout_checks": "verified" if parsed.layout.writable else "record inventory only",
+            "layout_checks": "verified" if checked else "record inventory only",
             "layout": parsed.layout.details,
             "payload_diagnostics": payload_checks,
             "warnings": warnings,

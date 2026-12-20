@@ -220,6 +220,11 @@ class AwardLayout:
     details: dict
     family = "award"
 
+    @property
+    def profile_verified(self) -> bool:
+        # All recognized Award profiles currently support editing.
+        return self.writable
+
     def module_role(self, module: Module) -> str | None:
         if module.key == self.details.get("logo_key"):
             return "OEM boot logo"

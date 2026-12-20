@@ -48,6 +48,14 @@
       "size": 524288,
       "sha256": "e3dcf1a75dc5f3970514654d4c736126245fad669df307b69d3f217407fa714f"
     },
+    "ms6309-36.rom": {
+      "size": 262144,
+      "sha256": "68fb6db1148fe947cfe7aeb35eabb63d3bfeef1e7b29b8d9d3b17068a2216250"
+    },
+    "ms6309-38.rom": {
+      "size": 262144,
+      "sha256": "d3d5029474481fceadd2c11c1b1ad1533a41a70ae1af554ccb79ac73cf3035bf"
+    },
     "msi-x58-8f0.rom": {
       "size": 4194304,
       "sha256": "ee7912da81a3cf47b6bedef7dedfa56cbc31723f5cdd7f0d75a7f64e336c04a8"

@@ -1,5 +1,6 @@
 """POST and version fields in recognized Award main and AMI language layouts."""
 
+import re
 import struct
 from dataclasses import dataclass
 
@@ -51,6 +52,11 @@ def fields(family: str, kind: int, data: bytes) -> dict[str, TextField]:
         version = _dmi_version(data)
         if version:
             result["smbios-version-template"] = version
+    elif family == "ami" and kind == 0x02 and b"AMIBIOS 0627" in data:
+        # The runtime banner follows the ROM ID tag and a copyright line.
+        banner = re.search(rb"_TG_[ -~]{8}\x00 +AMIBIOS [ -~]+\r\n([ -~]{78})\r\n", data)
+        if banner and banner[1].strip():
+            result["post"] = TextField(banner.start(1), len(banner[1]), banner[1].decode("ascii").rstrip())
     elif family == "award" and kind == 0x5000 and len(data) == 0x20000:
         for name, offset, limit in (("version", 0x1E060, 0x60), ("post", 0x1E0C0, 0x100), ("bios-id", 0x1EC70, 0x70)):
             size = data[offset] - 1

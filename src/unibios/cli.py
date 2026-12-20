@@ -149,6 +149,8 @@ def _run(args: argparse.Namespace) -> int:
             layout = image.layout
             print(f"{layout.family.upper()}  {layout.profile}  {len(image.data)} bytes")
             print("Editing enabled" if layout.writable else "Read-only layout")
+            if "post" in layout.details:
+                print(f"POST: {layout.details['post']}")
             if "free_bytes" in layout.details:
                 print(f"Free space: {layout.details['free_bytes']} bytes")
             _print_inventory(image)

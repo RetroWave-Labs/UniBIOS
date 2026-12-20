@@ -18,6 +18,29 @@ def test_manifest_and_noop(group, name):
     assert BiosImage.parse(data).apply([]) == data
 
 
+def test_ms6309_backup_and_update(tmp_path, capsys):
+    backup = BiosImage.parse(firmware("ms6309-36.rom"))
+    update = BiosImage.parse(firmware("ms6309-38.rom"))
+    for bios, post in [(backup, "A6309MS V3.6 061101"), (update, "A6309VMS V3.8 032602")]:
+        path = tmp_path / "input.rom"
+        path.write_bytes(bios.data)
+        assert main(["inspect", str(path)]) == 0
+        listing = capsys.readouterr().out
+        assert post in listing and "105a:0d30 (selector 105a:0000)" in listing
+        assert len(bios.modules) == 21 and bios.verify()["status"] == "verified"
+        assert bios.module("0c:00000000").payload == b"1V133001"
+        slots = bios.describe_module(bios.module("11:00000000"))["microcode"]["slots"]
+        assert len(slots) == 6 and slots[-1] is None
+    assert {m["key"] for m in backup.diff(update) if m["payload_changed"]} == {
+        "02:f0005ca0",
+        "00:f0000000",
+        "03:ead10000",
+        "04:00000000",
+        "0d:00000000",
+        "12:00000000",
+    }
+
+
 def test_pcm_inventory(tmp_path, capsys):
     path = tmp_path / "pcm.rom"
     path.write_bytes(firmware("pcm5825-readback.rom"))

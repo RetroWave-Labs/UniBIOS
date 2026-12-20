@@ -1,4 +1,4 @@
-"""Legacy AMIBIOS 7/8 record chains, payloads and profile-specific writers."""
+"""Legacy AMIBIOS 6/7/8 record chains, payloads and profile-specific writers."""
 
 from __future__ import annotations
 
@@ -9,8 +9,10 @@ from dataclasses import dataclass, replace
 
 from .codec import decode_lh5, encode_lh5
 from .model import BiosError, Built, Item, Module
+from .strings import fields
 
-_SIGNATURE = re.compile(rb"AMIBIOSC(0700|0800)")
+_SIGNATURE = re.compile(rb"AMIBIOSC(0627|0700|0800)")
+_LINKED_HEADER = struct.Struct("<HHHBBI")
 _RECORD = struct.Struct("<IIHHHBBI")
 _LIMIT = 16 << 20
 _NAMES = {
@@ -49,7 +51,7 @@ _ROLES = {
     0x19: "Display manager font",
     0x80: "BIOS image information",
 }
-_AMI7_ROLES = {
+_AMI67_ROLES = {
     0x2A: "User ROM",
     0x2B: "PXE code",
     0x30: "Font database",
@@ -141,7 +143,10 @@ def _image_info(raw: bytes) -> dict[int, bytes]:
 def _layout_profile(data: bytes, version: str, header: int, modules: list[Module]) -> str | None:
     if len(data) > 0x100000:
         return None
-    if version == "0700":
+    if version == "0627":
+        if header + 22 == len(data) - 0x8000 and modules[0].kind == 0x02 and data.startswith(b"AMIBOOT ROM", -0x1FFC):
+            return "ami6-segmented"
+    elif version == "0700":
         if (
             header + 22 == len(data) - 0x8000
             and modules[0].kind == 0x02
@@ -200,13 +205,22 @@ class AmiLayout:
     header: int
     modules: list[Module]
     profile: str
-    writable: bool
+    profile_verified: bool
     details: dict
 
     family = "ami"
 
+    @property
+    def writable(self) -> bool:
+        return self.profile_verified and self.version in ("0700", "0800")
+
     def module_role(self, module: Module) -> str | None:
         kind, data = module.kind, module.payload
+        if self.version == "0627":
+            if kind == 0x28 and data.startswith(b"DSDT"):
+                return "ACPI differentiated system description table (DSDT)"
+            if kind == 0x0A and b"AMIBIOS Power Management" in data:
+                return "Power management"
         if kind == 0x21:
             return module.name
         # ECS uses different OEM class numbers for these records on AMI7 and AMI8.
@@ -226,7 +240,7 @@ class AmiLayout:
                 return "OEM logo data" if data.startswith(b"GLE\x01") else None
             role = _AMI8_ROLES.get(kind)
         else:
-            role = _AMI7_ROLES.get(kind)
+            role = _AMI67_ROLES.get(kind)
         return role or _ROLES.get(kind) or _NAMES.get(kind)
 
     def _record(self, item: Item) -> bytearray:
@@ -346,6 +360,10 @@ def parse(data: bytes) -> AmiLayout:
     if header < 10 or header + 22 > len(data):
         raise BiosError("Truncated AMI header")
     head_end = header + 22
+    # AMIBIOS 6.27 links directly to the 12-byte record. Generations 7 and 8
+    # put a size and checksum before each link and reserve ten bytes at the top.
+    legacy = version == "0627"
+    chain_end = header if legacy else header - 10
     span = struct.unpack_from("<H", data, header + 12)[0] * 8
     large = len(data) > 0x100000
     simple_main = not large and 32 <= span <= head_end
@@ -359,24 +377,25 @@ def parse(data: bytes) -> AmiLayout:
     while ptr is not None:
         if ptr in seen or len(seen) >= 512:
             raise BiosError("Loop or excessive length in AMI chain")
-        start = ptr - 8
-        if start < 0 or start + _RECORD.size > header - 10:
+        start = ptr if legacy else ptr - 8
+        body = ptr + _LINKED_HEADER.size
+        if start < 0 or body > chain_end:
             raise BiosError("AMI module pointer is outside the main BIOS")
         seen.add(ptr)
-        size, checksum, _, _, size16, kind, flags, ident = _RECORD.unpack_from(data, start)
-        end = start + _RECORD.size + size
-        if size == 0 or end > header - 10 or any(start < m.end and m.offset < end for m in modules):
+        _, _, size16, kind, flags, ident = _LINKED_HEADER.unpack_from(data, ptr)
+        size = size16 if legacy else struct.unpack_from("<I", data, start)[0]
+        end = body + size
+        if size == 0 or end > chain_end or any(start < m.end and m.offset < end for m in modules):
             raise BiosError("AMI record size is invalid or overlaps another record")
         record = data[start:end]
-        if version == "0800":
-            if _sum32(record):
-                raise BiosError(f"AMI module {kind:02x} DWORD checksum failed")
-        elif checksum > 255 or sum(record) % 256:
+        if version == "0800" and _sum32(record):
+            raise BiosError(f"AMI module {kind:02x} DWORD checksum failed")
+        if version == "0700" and (struct.unpack_from("<I", record, 4)[0] > 255 or sum(record) % 256):
             raise BiosError(f"AMI module {kind:02x} byte checksum failed")
 
         key = _key(kind, ident)
         counts[key] += 1
-        raw = record[_RECORD.size :]
+        raw = data[body:end]
         if size16 not in (len(raw), 0, 0xFFFF):
             # Older module editors left the previous size16 in a valid
             # checksummed record. The physical extent is the outer DWORD.
@@ -410,7 +429,7 @@ def parse(data: bytes) -> AmiLayout:
         "header": header,
         "pointer_format": "linear32" if large else "segment:offset",
         "historical_size16_mismatches": stale_sizes,
-        "module_checksum": "dword-le" if version == "0800" else "byte",
+        "module_checksum": {"0627": None, "0700": "byte", "0800": "dword-le"}[version],
         "main_checksum_range": [head_end - span, head_end] if simple_main else None,
         "main_checksum_valid": main_valid,
     }
@@ -419,10 +438,10 @@ def parse(data: bytes) -> AmiLayout:
     if profile:
         if not main_valid:
             raise BiosError("Invalid AMI main checksum or coverage")
-        boot_start = len(data) - (0x4000 if version == "0700" else 0x10000)
+        boot_start = len(data) - (0x10000 if version == "0800" else 0x4000)
         if _sum32(data[boot_start:]):
             raise BiosError("AMI boot block checksum failed")
-        if modules[0].end != header - 10:
+        if modules[0].end != chain_end:
             raise BiosError("AMI chain does not reach the fixed header")
         for before, after in zip(modules, modules[1:]):
             if after.end > before.offset or data[after.end : before.offset].strip(b"\xff"):
@@ -432,17 +451,24 @@ def parse(data: bytes) -> AmiLayout:
                 if module.kind == 0x15:
                     address = 0x100000000 - len(data) + module.offset + _RECORD.size
                     _memory_header(module.payload, address, address)
-            if head_end - span != (modules[-1].offset & ~7):
-                raise BiosError("AMI ImageInfo or checksum boundary disagrees with chain")
-        elif span != 32:
+        if version == "0700" and span != 32:
             raise BiosError("Unexpected AMIBIOS7 checksum coverage")
+        if version != "0700" and head_end - span != (modules[-1].offset & ~7):
+            raise BiosError("AMI checksum boundary disagrees with chain")
         details.update(
             {
                 "protected_ranges": [[head_end, boot_start], [boot_start, len(data)]],
                 "boot_checksum_range": [boot_start, len(data)],
-                "free_bytes": modules[-1].offset - len(data[: modules[-1].offset].rstrip(b"\xff")),
             }
         )
+        if legacy:
+            details["reason"] = "AMIBIOS 6.27 record editing is not supported"
+            runtime = modules[0]
+            post = fields("ami", runtime.kind, runtime.payload).get("post")
+            if post:
+                details["post"] = post.text
+        else:
+            details["free_bytes"] = modules[-1].offset - len(data[: modules[-1].offset].rstrip(b"\xff"))
     return AmiLayout(
         data, version, header, modules, profile or f"ami-{version}-unprofiled", profile is not None, details
     )

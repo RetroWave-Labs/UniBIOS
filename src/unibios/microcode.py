@@ -97,7 +97,7 @@ class Bank:
                     slot = data[offset : offset + 2048]
                     slots.append(_read_slot(slot) if any(slot) else None)
                 return cls("award-far-pointers", slots, segment)
-        # Pundit pads each update to 2 KiB and terminates the list with eight zero bytes.
+        # AMI pads each update to 2 KiB and terminates the list with eight zero bytes.
         terminated = len(data) % 2048 == 8 and data[-8:] == bytes(8)
         end = len(data) - 8 if terminated else len(data)
         if not data:
@@ -107,6 +107,10 @@ class Bank:
         while pos < end:
             if pos + 48 > end:
                 raise BiosError("Truncated Intel microcode bank")
+            # Some AMI banks reserve empty slots after the last update.
+            if terminated and slots and data[pos : pos + 4] == bytes(4) and not any(data[pos:end]):
+                slots.extend([None] * ((end - pos) // 2048))
+                break
             total = struct.unpack_from("<I", data, pos + 32)[0] or 2048
             width = (total + 2047) // 2048 * 2048 if terminated else total
             if width > end - pos:
@@ -136,7 +140,7 @@ class Bank:
         if action == "add" and patch:
             if any(p and p.sha256 == patch.sha256 for p in self.slots):
                 raise BiosError("Patch is already present in the bank")
-            if self.format == "award-far-pointers" and None in self.slots:
+            if None in self.slots:
                 self.slots[self.slots.index(None)] = patch
             else:
                 self.slots.append(patch)
@@ -150,6 +154,9 @@ class Bank:
                 self.slots[index] = None
             else:
                 self.slots.pop(index)
+                if self.format == "ami-slots" and not any(self.slots):
+                    # Without a leading patch only the AMI terminator is recognizable.
+                    self.slots.clear()
         elif action == "replace" and patch:
             if any(i != index and p and p.sha256 == patch.sha256 for i, p in enumerate(self.slots)):
                 raise BiosError("Replacement duplicates another patch")
@@ -172,10 +179,12 @@ class Bank:
         else:
             parts = []
             for patch in self.slots:
-                if patch:
-                    parts.append(patch.blob)
-                    if self.format == "ami-slots":
-                        parts.append(bytes(-len(patch.blob) % 2048))
+                if patch is None:
+                    parts.append(bytes(2048))
+                    continue
+                parts.append(patch.blob)
+                if self.format == "ami-slots":
+                    parts.append(bytes(-len(patch.blob) % 2048))
             if self.format == "ami-slots":
                 parts.append(bytes(8))
             elif not parts:

@@ -197,6 +197,20 @@ def test_patch_headers_extended_signatures_and_slots():
         parse_patch(bytes(bad))
 
 
+def test_ami_trailing_empty_microcode_slot():
+    data = patch() + bytes(2048) + bytes(8)
+    bank = Bank.parse(data)
+    assert bank.slots == [parse_patch(patch()), None]
+    assert bank.pack() == data
+    bank.edit("add", None, patch(7))
+    assert bank.pack() == patch() + patch(7) + bytes(8)
+    bank = Bank.parse(data)
+    bank.edit("remove", parse_patch(patch()).sha256, None)
+    assert bank.pack() == bytes(8)
+    with pytest.raises(BiosError):
+        Bank.parse(patch() + bytes(2048) + patch(7) + bytes(8))
+
+
 def test_far_pointer_directory():
     prefix = struct.pack("<HHHHH", 10, 0x4000, 2058, 0x4000, 0xFFFF)
     bank = Bank.parse(prefix + bytes(2048) + patch())
