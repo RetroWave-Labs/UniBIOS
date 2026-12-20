@@ -13,6 +13,7 @@ from .logo import import_logo, raster_info
 from .microcode import Bank
 from .model import BiosError, Item, Layout, Module
 from .pci import RomImage, inspect_rom
+from .regions import regions
 from .slab import Slab
 from .strings import edit_text, fields
 
@@ -234,6 +235,9 @@ class BiosImage:
     def identity(self) -> dict:
         return identify(self.data, self.layout)
 
+    def regions(self) -> list[dict]:
+        return regions(self.data, self.layout)
+
     def inspect(self) -> dict:
         return {
             "family": self.layout.family,
@@ -242,6 +246,7 @@ class BiosImage:
             "bytes": len(self.data),
             "sha256": sha(self.data),
             "identity": self.identity(),
+            "regions": self.regions(),
             "layout": self.layout.details,
             "modules": [self.describe_module(m) for m in self.modules],
         }
@@ -251,6 +256,10 @@ class BiosImage:
         checked = parsed.layout.profile_verified
         payload_checks = []
         warnings = []
+        for region in parsed.regions():
+            for record in region.get("records", []):
+                if record.get("checksum_valid") is False:
+                    warnings.append(f"{record['name']} at {record['start']:#x} has a nonzero {record['checksum']} sum")
         for m in parsed.modules:
             info = parsed.describe_module(m)
             payload_checks.extend(
@@ -297,6 +306,27 @@ class BiosImage:
                 }
             )
         return result
+
+    def region_changes(self, other: BiosImage) -> list[dict]:
+        """Compare like-for-like protected areas, including initialized versus erased data."""
+        if self.layout.profile != other.layout.profile or len(self.data) != len(other.data):
+            return []
+        changes = []
+        for before, after in zip(self.regions(), other.regions(), strict=True):
+            start, end = before["start"], before["end"]
+            if before["sha256"] == after["sha256"]:
+                continue
+            a, b = self.data[start:end], other.data[start:end]
+            change = {
+                "key": before["key"],
+                "changed_bytes": sum(x != y for x, y in zip(a, b, strict=True)),
+                "before": before,
+                "after": after,
+            }
+            if after.get("erased"):
+                change["warning"] = "The second image contains only FF bytes in the persistent area"
+            changes.append(change)
+        return changes
 
     def non_module_changes(self, other: BiosImage) -> list[dict]:
         """Physical differences in the gaps outside both sets of module records."""

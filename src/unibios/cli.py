@@ -209,6 +209,7 @@ def _run(args: argparse.Namespace) -> int:
             "after_bytes": len(other.data),
             "modules": image.diff(other),
             "non_module_changes": image.non_module_changes(other),
+            "region_changes": image.region_changes(other),
         }
     elif args.command == "verify":
         result = image.verify(emulate=args.emulate)

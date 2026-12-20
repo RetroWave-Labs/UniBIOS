@@ -358,6 +358,7 @@ def parse(data: bytes) -> AwardLayout:
                 "free_bytes": 0x6D000 - modules[-1].end,
                 "main_key": modules[0].key,
                 "module_ranges": [(0x10000, 0x6D000)],
+                "persistent_range": (0, 0x10000),
                 "post_checksum_offset": 0x6FFFE,
             },
         )
