@@ -163,8 +163,14 @@ def _run(args: argparse.Namespace) -> int:
             layout = image.layout
             print(f"{layout.family.upper()}  {layout.profile}  {len(image.data)} bytes")
             print("Editing enabled" if layout.writable else "Read-only layout")
-            if "post" in layout.details:
-                print(f"POST: {layout.details['post']}")
+            identity = image.identity()
+            for key, label in (("core", "Core"), ("bios_id", "BIOS ID"), ("setup", "Setup"), ("post", "POST")):
+                if key in identity:
+                    print(f"{label}: {identity[key]}")
+            dmi = identity.get("dmi", {})
+            for key in ("system", "board"):
+                if key in dmi:
+                    print(f"DMI {key}: {' '.join(dmi[key].values())}")
             if "free_bytes" in layout.details:
                 print(f"Free space: {layout.details['free_bytes']} bytes")
             _print_inventory(image)

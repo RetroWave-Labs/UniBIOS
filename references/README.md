@@ -9,4 +9,6 @@ The firmware regression tests compare original images, edited images, and flash 
 
 The AMIBIOS 8 main module directory was checked against Michael Karcher's [ami_slab.c in 86Box BIOS Tools](https://github.com/86Box/bios-tools/blob/3ed0f475f1d395edc479a3f88344c4e7a1a05777/bios_extract/src/ami_slab.c). UniBIOS reads both the short directory and the variant with segment names. The parser checks descriptor references, names and the total size of initialized data.
 
+The [86Box BIOS Tools analyzers](https://github.com/86Box/bios-tools/blob/3ed0f475f1d395edc479a3f88344c4e7a1a05777/biostools/analyzers.py) helped identify AMI Setup banners, `$$CT` register tables and DMI records. UniBIOS reads the AMI runtime identification block at `F000:F400` in the decoded runtime or the corresponding SLAB segment.
+
 For small AMI logos, the decoded Pundit and Acer GRFX pixels were compared with the output of Veit Kannegieser’s AMI_PPM. GLE v1 decoding was also checked against the GLE/BMP pair and `GLEVIEW.PAS` in Robert Wrobel’s BMP2GLE archive. Regression tests compare RGB hashes and check that records survive a round trip. [AMI_PPM source code](https://kannegieser.net/veit/quelle/ami_ppm_src.arj)

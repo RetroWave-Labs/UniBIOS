@@ -6,6 +6,8 @@ from dataclasses import dataclass
 
 from .model import BiosError
 
+AWARD_FIELDS = (("version", 0x1E060, 0x60), ("post", 0x1E0C0, 0x100), ("bios-id", 0x1EC70, 0x70))
+
 
 @dataclass(frozen=True)
 class TextField:
@@ -58,7 +60,7 @@ def fields(family: str, kind: int, data: bytes) -> dict[str, TextField]:
         if banner and banner[1].strip():
             result["post"] = TextField(banner.start(1), len(banner[1]), banner[1].decode("ascii").rstrip())
     elif family == "award" and kind == 0x5000 and len(data) == 0x20000:
-        for name, offset, limit in (("version", 0x1E060, 0x60), ("post", 0x1E0C0, 0x100), ("bios-id", 0x1EC70, 0x70)):
+        for name, offset, limit in AWARD_FIELDS:
             size = data[offset] - 1
             if not 0 < size < limit:
                 continue

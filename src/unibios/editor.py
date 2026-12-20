@@ -8,6 +8,7 @@ from typing import Any
 
 from . import ami, award
 from .acpi import tables
+from .identity import identify, register_tables
 from .logo import import_logo, raster_info
 from .microcode import Bank
 from .model import BiosError, Item, Layout, Module
@@ -188,6 +189,8 @@ class BiosImage:
     def describe_module(self, module: Module) -> dict:
         info = _description(module)
         role = self.layout.module_role(module)
+        if self.layout.family == "ami" and (registers := register_tables(module.payload)):
+            info["register_tables"] = registers
         if self.layout.family == "ami" and module.kind in (0x0E, 0x0F, 0x1A, 0x31, 0x33):
             try:
                 if logo := raster_info(module.payload):
@@ -228,6 +231,9 @@ class BiosImage:
         info["role"] = role or "Unknown module"
         return info
 
+    def identity(self) -> dict:
+        return identify(self.data, self.layout)
+
     def inspect(self) -> dict:
         return {
             "family": self.layout.family,
@@ -235,6 +241,7 @@ class BiosImage:
             "writable": self.layout.writable,
             "bytes": len(self.data),
             "sha256": sha(self.data),
+            "identity": self.identity(),
             "layout": self.layout.details,
             "modules": [self.describe_module(m) for m in self.modules],
         }

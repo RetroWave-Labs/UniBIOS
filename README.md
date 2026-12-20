@@ -30,6 +30,10 @@ Run `uv build` to produce a source distribution and a wheel for the build interp
 
 ## Reading the module inventory
 
+`inspect` shows the BIOS core, BIOS ID, POST message and DMI system and board information when available. `inspect --json` records the sources under `identity`. Offsets refer to the decoded module, or to the flash image for a source named `image`. A DMI template can differ from the values populated at boot. UniBIOS omits serial numbers and UUIDs from this summary.
+
+On AMI, the runtime BIOS ID and the separate ROM ID module (`rom_id`) can differ. The core date may predate the OEM release. When a language module supplies the OEM POST message, `runtime_post` retains the runtime banner. Module details also list recognized `$$CT` register table names and offsets under `register_tables`. Identification is informational. Use each module’s `strings` list and the image’s write profile to determine which fields can be edited.
+
 `uv run unibios inspect SST39SF020A.rom` lists the following modules in the Advantech PCM-5825F dump.
 
 ```text
