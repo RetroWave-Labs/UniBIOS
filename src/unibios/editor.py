@@ -11,6 +11,7 @@ from .logo import import_logo
 from .microcode import Bank
 from .model import BiosError, Item, Layout, Module
 from .pci import RomImage, inspect_rom
+from .slab import Slab
 from .strings import edit_text, fields
 
 MAX_IMAGE = 32 * 1024 * 1024
@@ -175,12 +176,25 @@ class BiosImage:
     def module(self, selector: str) -> Module:
         return self.modules[_match([Item.from_module(m) for m in self.modules], selector)]
 
+    def _is_slab(self, module: Module) -> bool:
+        return self.layout.family == "ami" and self.layout.details.get("version") == "0800" and module.kind == 0x1B
+
+    def slab(self, module: Module) -> Slab:
+        if not self._is_slab(module):
+            raise BiosError("Expected an AMIBIOS 8 main module (class 1b)")
+        return Slab.parse(module.payload)
+
     def describe_module(self, module: Module) -> dict:
         info = _description(module)
         role = self.layout.module_role(module)
         text = fields(self.layout.family, module.kind, module.payload)
         if text:
             info["strings"] = {k: v.text for k, v in text.items()}
+        if self._is_slab(module):
+            try:
+                info["slab"] = Slab.parse(module.payload).describe()
+            except BiosError as exc:
+                info["slab_diagnostic"] = str(exc)
         if _option(self.layout.family, module.kind, module.payload):
             role = role or "PCI option ROM"
             try:

@@ -91,9 +91,13 @@ uv run unibios inspect stock.rom --module award:5000:0
 uv run unibios extract stock.rom award:5000:0 -o main.bin
 uv run unibios extract stock.rom award:4000:0 --format png -o logo.png
 uv run unibios inspect pundit.rom --module 11:00000000
+uv run unibios inspect pundit.rom --module 1b:00000000
+uv run unibios extract pundit.rom 1b:00000000 --segment 0 -o runtime.bin
 ```
 
 `extract` writes the decompressed payload by default. Use `--format record` for the complete on-disk record. For logos, use `--format png` or `--format bmp`. For Intel microcode banks, `--patch SHA256` extracts an individual update.
+
+AMIBIOS 8 main modules (class `1b`) can contain a SLAB segment directory. The `slab` inventory lists zero-based indices, optional names, load addresses, sizes and offsets within the decoded module. Use `--segment POST_CSEG` on named images or an index on any recognized SLAB. Segments without initialized data have no stored bytes to extract. In Python, use `bios.slab(bios.module("1b:00000000")).extract(0)`. Segment access is read-only.
 
 Each recipe contains an ordered `operations` list. Each `file` path is relative to the recipe directory. The `target` field accepts a module key or a unique module name from `inspect --json`. The optional `sha256` field checks the current payload immediately before that operation. Numeric fields accept JSON integers or hexadecimal strings prefixed with `0x`.
 

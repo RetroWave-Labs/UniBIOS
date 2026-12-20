@@ -92,7 +92,9 @@ def _parser() -> argparse.ArgumentParser:
             sub.add_argument("selector", help="Module key or unique name from inspect")
             sub.add_argument("-o", "--output", type=Path, required=True)
             sub.add_argument("--format", choices=("raw", "record", "png", "bmp"), default="raw")
-            sub.add_argument("--patch", metavar="SHA256", help="Extract one Intel patch from a microcode bank")
+            part = sub.add_mutually_exclusive_group()
+            part.add_argument("--patch", metavar="SHA256", help="Extract one Intel patch from a microcode bank")
+            part.add_argument("--segment", metavar="INDEX_OR_NAME", help="Extract one AMI SLAB segment")
         elif cmd == "diff":
             sub.add_argument("other", type=Path)
         elif cmd == "verify":
@@ -125,6 +127,8 @@ def _print_inventory(image: BiosImage) -> None:
             pci += f" (selector {module.ident & 0xFFFF:04x}:{module.ident >> 16:04x})"
         products = dict.fromkeys(name for rom in roms for name in rom["products"])
         role = info["role"]
+        if "slab" in info:
+            role += f" ({len(info['slab']['segments'])} SLAB segments)"
         if products:
             role += f" ({', '.join(products)})"
         row = [module.key, f"{module.offset:#010x}", str(len(module.record)), str(len(module.payload))]
@@ -157,7 +161,11 @@ def _run(args: argparse.Namespace) -> int:
             return 0
     elif args.command == "extract":
         m = image.module(args.selector)
-        if args.patch:
+        if args.segment is not None:
+            if args.format != "raw":
+                raise BiosError("Extract SLAB segments in raw format")
+            data = image.slab(m).extract(args.segment)
+        elif args.patch is not None:
             if args.format != "raw":
                 raise BiosError("Extract individual microcode patches in raw format")
             patches = [p.blob for p in Bank.parse(m.payload).slots if p and p.sha256 == args.patch]
