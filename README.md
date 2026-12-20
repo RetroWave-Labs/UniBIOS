@@ -93,9 +93,12 @@ uv run unibios extract stock.rom award:4000:0 --format png -o logo.png
 uv run unibios inspect pundit.rom --module 11:00000000
 uv run unibios inspect pundit.rom --module 1b:00000000
 uv run unibios extract pundit.rom 1b:00000000 --segment 0 -o runtime.bin
+uv run unibios extract pundit.rom 1b:00000000 --acpi DSDT -o dsdt.aml
 ```
 
 `extract` writes the decompressed payload by default. Use `--format record` for the complete on-disk record. For logos, use `--format png` or `--format bmp`. For Intel microcode banks, `--patch SHA256` extracts an individual update.
+
+`inspect` shows recognized ACPI signatures beside their containing modules. The JSON `acpi` list gives each table's key, decoded offset, length, revision, identifiers and checksum result. Use `--acpi SSDT:0` to select the first SSDT when a module contains several. Extraction includes the table header. Firmware may populate addresses and finalize checksums during boot, so a nonzero sum in a stored template is informational. UniBIOS leaves the original bytes intact.
 
 On the MS-6309, the large logo is an indexed PCX. The MSI X58 uses animated GIFs in classes `0e` and `0f`. Export defaults to the first frame. Use a zero-based frame number for a still or omit the format and frame to keep the entire GIF. GIFs support extraction only. Both boards currently have read-only layouts.
 

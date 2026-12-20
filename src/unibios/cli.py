@@ -7,6 +7,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+from .acpi import extract_table
 from .editor import MAX_IMAGE, BiosImage, sha
 from .logo import export_logo
 from .microcode import Bank
@@ -96,6 +97,7 @@ def _parser() -> argparse.ArgumentParser:
             part.add_argument("--patch", metavar="SHA256", help="Extract one Intel patch from a microcode bank")
             part.add_argument("--segment", metavar="INDEX_OR_NAME", help="Extract one AMI SLAB segment")
             part.add_argument("--frame", type=int, help="Select a zero-based GIF frame for PNG or BMP export")
+            part.add_argument("--acpi", metavar="SIG[:INDEX]", help="Extract an ACPI table from this module")
         elif cmd == "diff":
             sub.add_argument("other", type=Path)
         elif cmd == "verify":
@@ -134,6 +136,9 @@ def _print_inventory(image: BiosImage) -> None:
             role += f" ({logo['width']}x{logo['height']}{extra})"
         if "slab" in info:
             role += f" ({len(info['slab']['segments'])} SLAB segments)"
+        if "acpi" in info:
+            signatures = dict.fromkeys(t["signature"] for t in info["acpi"])
+            role += f" [{', '.join(signatures)}]"
         if products:
             role += f" ({', '.join(products)})"
         row = [module.key, f"{module.offset:#010x}", str(len(module.record)), str(len(module.payload))]
@@ -168,7 +173,11 @@ def _run(args: argparse.Namespace) -> int:
         m = image.module(args.selector)
         if args.frame is not None and args.format not in ("png", "bmp"):
             raise BiosError("Use --frame with --format png or bmp")
-        if args.segment is not None:
+        if args.acpi is not None:
+            if args.format != "raw":
+                raise BiosError("Extract ACPI tables in raw format")
+            data = extract_table(m.payload, args.acpi)
+        elif args.segment is not None:
             if args.format != "raw":
                 raise BiosError("Extract SLAB segments in raw format")
             data = image.slab(m).extract(args.segment)

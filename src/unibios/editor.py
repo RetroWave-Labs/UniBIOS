@@ -7,6 +7,7 @@ from dataclasses import asdict, dataclass
 from typing import Any
 
 from . import ami, award
+from .acpi import tables
 from .logo import import_logo, raster_info
 from .microcode import Bank
 from .model import BiosError, Item, Layout, Module
@@ -197,6 +198,11 @@ class BiosImage:
         text = fields(self.layout.family, module.kind, module.payload)
         if text:
             info["strings"] = {k: v.text for k, v in text.items()}
+        try:
+            if acpi := tables(module.payload):
+                info["acpi"] = [asdict(table) for table in acpi]
+        except BiosError as exc:
+            info["acpi_diagnostic"] = str(exc)
         if self._is_slab(module):
             try:
                 info["slab"] = Slab.parse(module.payload).describe()
