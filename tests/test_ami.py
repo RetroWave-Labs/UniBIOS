@@ -4,6 +4,7 @@ import struct
 import pytest
 from firmware import firmware
 
+from unibios import BiosImage
 from unibios.ami import parse, probe
 from unibios.model import BiosError, Item
 
@@ -125,6 +126,35 @@ def test_ami_rejects_overflow_and_duplicate_identity():
     edits[-1].payload = b"z" * len(p.data)
     with pytest.raises(BiosError, match="free space"):
         p.build(edits)
+
+
+def test_stale_size_uses_the_disambiguated_key():
+    image = bytearray(ami7_image())
+    _, first, second = parse(bytes(image)).modules
+    start = second.offset
+    struct.pack_into("<HBBI", image, start + 12, 0x1234, first.kind, first.flags, first.ident)
+    image[start + 4] = 0
+    image[start + 4] = -sum(image[start : second.end]) & 255
+    bios = BiosImage.parse(bytes(image))
+    assert bios.layout.details["historical_size16_mismatches"] == ["0c:00000000#2"]
+    assert "size_warning" not in bios.describe_module(bios.modules[1])
+    assert "4660" in bios.describe_module(bios.modules[2])["size_warning"]
+    assert bios.verify()["warnings"][0].startswith("0c:00000000#2:")
+    assert bios.apply([]) == image
+
+
+def test_pundit_microcode_boundary():
+    image = firmware("pundit-flash-backup.rom.xz", "recovery")
+    bios = BiosImage.parse(image)
+    m = bios.module("11:00000000")
+    assert len(m.payload) == 47112 and m.end == 0x224E8
+    assert m.payload == image[m.offset + 20 : m.end]
+    next_record = bios.module("30:00000000")
+    assert image[m.end : next_record.offset] == b"\xff" * 4
+    assert next_record.end < m.end + 6144
+    warning = bios.describe_module(m)["size_warning"]
+    assert "53256" in warning and "47112" in warning
+    assert f"{m.key}: {warning}" in bios.verify()["warnings"]
 
 
 def test_pundit_upstream_network_upgrade_exact_hardware_image_and_reverse():

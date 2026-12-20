@@ -58,6 +58,8 @@ On PXE network ROMs, `undi` describes the Universal Network Device Interface hea
 
 AMI roles depend on the BIOS generation and sometimes on the board. Class `30` is the font database in AMI's version 7 module table and the PARTIES logo in the Pundit-R's version 8 inventory. On the Acer 915G-M5, the class `29` payload contains an Intel video BIOS table. UniBIOS retains the numeric keys for OEM modules whose function is unknown.
 
+Some AMIBIOS 7 and 8 records retain an outdated 16-bit body size after an edit. UniBIOS uses the outer 32-bit length and checks the record checksum and boundaries. `inspect` and `verify` flag disagreements. For example, the Pundit-R flash backup declares 53,256 bytes in the inner field of `11:00000000`. The stored body occupies 47,112 bytes. Following the inner field would include 6,144 bytes of padding and adjacent records.
+
 ## Comparing a flash backup with an update
 
 Run `uv run unibios diff backup.rom update.rom` to compare modules and physical changes outside the records. For images with matching profiles and sizes, `region_changes` also summarizes changes to known persistent areas and AMI boot blocks. `inspect --json` shows their bounds and hashes in `regions`. The start is inclusive and the end is exclusive. An empty region list means no named areas are available for this layout.

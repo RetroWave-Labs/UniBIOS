@@ -144,6 +144,8 @@ def _print_inventory(image: BiosImage) -> None:
         revisions = dict.fromkeys(rom["undi"]["revision"] for rom in roms if rom["undi"])
         if revisions:
             role += f" [UNDI {', '.join(revisions)}]"
+        if "size_warning" in info:
+            role += f" [{info['size_warning']}]"
         row = [module.key, f"{module.offset:#010x}", str(len(module.record)), str(len(module.payload))]
         if award:
             row.append(module.name)

@@ -190,6 +190,10 @@ class BiosImage:
     def describe_module(self, module: Module) -> dict:
         info = _description(module)
         role = self.layout.module_role(module)
+        if module.key in self.layout.details.get("historical_size16_mismatches", ()):
+            outer = int.from_bytes(module.record[:4], "little")
+            inner = int.from_bytes(module.record[12:14], "little")
+            info["size_warning"] = f"size16 declares {inner} bytes, using the {outer}-byte stored body"
         if self.layout.family == "ami" and (registers := register_tables(module.payload)):
             info["register_tables"] = registers
         if self.layout.family == "ami" and module.kind in (0x0E, 0x0F, 0x1A, 0x31, 0x33):
@@ -268,6 +272,8 @@ class BiosImage:
             warnings.extend(f"{m.key}: {rom['warning']}" for rom in info.get("option_rom", []) if rom["warning"])
             if "binding_warning" in info:
                 warnings.append(f"{m.key}: {info['binding_warning']}")
+            if "size_warning" in info:
+                warnings.append(f"{m.key}: {info['size_warning']}")
         result = {
             "status": "invalid" if payload_checks else "verified" if checked else "partial",
             "family": parsed.layout.family,

@@ -399,7 +399,7 @@ def parse(data: bytes) -> AmiLayout:
         if size16 not in (len(raw), 0, 0xFFFF):
             # Older module editors left the previous size16 in a valid
             # checksummed record. The physical extent is the outer DWORD.
-            stale_sizes.append(key)
+            stale_sizes.append(len(modules))
         if flags & 0x80 or kind in (0x40, 0x60):
             payload = raw
         else:
@@ -428,7 +428,7 @@ def parse(data: bytes) -> AmiLayout:
         "version": version,
         "header": header,
         "pointer_format": "linear32" if large else "segment:offset",
-        "historical_size16_mismatches": stale_sizes,
+        "historical_size16_mismatches": [modules[i].key for i in stale_sizes],
         "module_checksum": {"0627": None, "0700": "byte", "0800": "dword-le"}[version],
         "main_checksum_range": [head_end - span, head_end] if simple_main else None,
         "main_checksum_valid": main_valid,
