@@ -79,6 +79,7 @@ def _parser() -> argparse.ArgumentParser:
     commands = parser.add_subparsers(dest="command", required=True)
     for cmd, summary in (
         ("inspect", "Display layout, space and module inventory"),
+        ("layout", "Export a verified flashrom layout"),
         ("extract", "Extract a module or export its logo"),
         ("verify", "Validate image structure, checksums and decoded records"),
         ("diff", "Compare two parsed BIOS images"),
@@ -89,6 +90,9 @@ def _parser() -> argparse.ArgumentParser:
         if cmd == "inspect":
             sub.add_argument("--json", action="store_true", help="Emit a machine-readable inventory")
             sub.add_argument("--module", help="Show all decoded fields of a single module")
+        elif cmd == "layout":
+            sub.add_argument("-o", "--output", type=Path, help="Write the layout to a file (default: stdout)")
+            sub.add_argument("--split-nvram", action="store_true", help="Separate verified AMI DMI and ESCD slots")
         elif cmd == "extract":
             sub.add_argument("selector", help="Module key or unique name from inspect")
             sub.add_argument("-o", "--output", type=Path, required=True)
@@ -180,6 +184,19 @@ def _run(args: argparse.Namespace) -> int:
                 print(f"Free space: {layout.details['free_bytes']} bytes")
             _print_inventory(image)
             return 0
+    elif args.command == "layout":
+        text = image.flashrom_layout(split_nvram=args.split_nvram)
+        if image.layout.profile == "pcm-5825f":
+            print(
+                "unibios: warning: PCM-5825F stores the whole-image checksum in bootblock at 0x3E054. "
+                "Writing only main can invalidate it.",
+                file=sys.stderr,
+            )
+        if args.output:
+            _write(args.output, text.encode("ascii"), [args.image])
+        else:
+            sys.stdout.write(text)
+        return 0
     elif args.command == "extract":
         m = image.module(args.selector)
         if args.frame is not None and args.format not in ("png", "bmp"):

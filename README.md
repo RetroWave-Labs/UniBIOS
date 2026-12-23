@@ -66,6 +66,29 @@ Run `uv run unibios diff backup.rom update.rom` to compare modules and physical 
 
 On the MS-6309, the 3.6 backup contains DMI and ESCD data at `0x38000` and `0x3A000`. The 3.8 update has only `FF` bytes in the entire persistent area, which triggers a warning in the diff. UniBIOS also recognizes the corresponding AMIBIOS 7 containers and the AMIBIOS 8 block directory found on the Pundit and Acer. `verify` warns about a nonzero sum in a recognized DMI or ESCD container with a known checksum. These checks cover flash data. The live CMOS contents and the flasher’s preservation policy cannot be inferred from this comparison.
 
+## Exporting a flashrom layout
+
+`layout` prints a [flashrom layout](https://flashrom.org/classic_cli_manpage.html) to standard output. Use `-o` to save it to a file. UniBIOS works offline and never invokes flashrom. Export requires a verified physical layout, even for read-only images such as the MS-6309.
+
+```sh
+uv run unibios layout backup.rom
+uv run unibios layout backup.rom -o board.layout
+```
+
+The MS-6309 backup and update produce the same map. Both ends of each hexadecimal range are **inclusive**. For example, the last byte of `main` is one byte before the start of `nvram`.
+
+```text
+000000:037fff main
+038000:03bfff nvram
+03c000:03ffff bootblock
+```
+
+Use `uv run unibios layout backup.rom --split-nvram -o split.layout` to name the `dmi` and `escd` slots separately. This requires a populated AMI image with both records recognized and all known record checksums valid. The command rejects an erased update in this mode. The ranges cover the complete slots, including headers and padding. On AMIBIOS 8, `nvram0` and `nvram1` cover the remaining bytes before and after the slots. In `inspect --json`, `slot_range` gives the same allocation with an exclusive end.
+
+On Award, `nvram` covers the Linutop 2 prefix or the PCM-5825F persistent area. The CUV4X-M profile has no verified NVRAM boundary. Its fixed area between the module banks and the boot block is labeled `reserved`. On the other two Award profiles, `reserved` also keeps fixed bytes outside `main` and `bootblock`.
+
+**Check the backup and update with `unibios diff` before selecting regions.** In flashrom, `-l board.layout -i main` selects only the named range. A layout describes offsets and cannot guarantee that a partial write will boot. In particular, editing `main` on the PCM-5825F can also change the whole-image checksum at `0x3E054` in `bootblock`. Writing only `main` can leave that checksum invalid.
+
 ## Replacing the Linutop 2 network ROM
 
 Use the stock Linutop 2 BIOS as `stock.rom`. Save the following recipe as `network.json` and place the iPXE option ROM `10ec8139-a040f957-i386.rom` in the same directory.
@@ -162,7 +185,7 @@ updated = BiosImage.parse(plan.image)
 print(updated.verify())
 ```
 
-`bios.modules` exposes module records and payloads. `bios.apply(operations)` returns the verified image as `bytes`. When importing a payload through the Python API, pass its contents as `bytes` in the `data` field. Invalid input or an edit the layout cannot represent raises `BiosError`.
+`bios.modules` exposes module records and payloads. `bios.flashrom_layout()` returns the layout as a string and accepts `split_nvram=True`. `bios.apply(operations)` returns the verified image as `bytes`. When importing a payload through the Python API, pass its contents as `bytes` in the `data` field. Invalid input or an edit the layout cannot represent raises `BiosError`.
 
 ## Supported layouts
 

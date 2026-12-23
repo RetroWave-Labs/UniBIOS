@@ -37,6 +37,7 @@ def test_ami6_short_headers_and_image_checksums():
 
     layout = parse(bytes(image))
     assert probe(bytes(image)) and layout.profile == "ami6-segmented" and not layout.writable
+    assert BiosImage(bytes(image), layout).flashrom_layout().splitlines()[0] == "000000:037fff main"
     assert [(m.offset, m.payload) for m in layout.modules] == [(first, runtime), (last, b"TEST-ROM")]
     assert layout.modules[0].record == image[first:header]
     with pytest.raises(BiosError, match="Read-only"):

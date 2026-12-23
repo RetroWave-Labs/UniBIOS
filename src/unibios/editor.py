@@ -13,7 +13,7 @@ from .logo import import_logo, raster_info
 from .microcode import Bank
 from .model import BiosError, Item, Layout, Module
 from .pci import RomImage, inspect_rom
-from .regions import regions
+from .regions import flashrom_layout, regions
 from .slab import Slab
 from .strings import edit_text, fields
 
@@ -241,6 +241,10 @@ class BiosImage:
 
     def regions(self) -> list[dict]:
         return regions(self.data, self.layout)
+
+    def flashrom_layout(self, *, split_nvram: bool = False) -> str:
+        """Return a flashrom layout using inclusive hexadecimal offsets."""
+        return flashrom_layout(self.data, self.layout, split_nvram=split_nvram)
 
     def inspect(self) -> dict:
         return {
